@@ -1,4 +1,22 @@
-# Current milestone: production deployment verified
+# Current milestone: up to 30 company candidates per research
+
+26 November 2026. The preview requests up to 30 web results for each search phrase and retains 30 unique company domains per research. Company analysis runs in groups of six, and successful groups survive partial provider failures. All returned company candidates appear in the UI, ordered by supported fit reasons with a concise reason on each card. Explicit search keywords use the same 30-domain capacity. The route budget is 180 seconds. Supabase migration `20261126064807` was applied and verified on Elenio, increasing the stored company result limit to 30. PIC results retain their existing limit. A request can still return fewer candidates when sources do not establish company identity and fit. Provider call counts and scraping costs increase with the wider search. The application changes are in the local preview.
+
+Validation passed for the build and 89 automated tests including migrations. Browser QA persisted and reloaded 30 synthetic company results, verified that a 31st source is rejected, and checked no horizontal overflow at 1440, 390 and 320 px. This capacity test used synthetic evidence and does not establish 30 live matching companies for a particular market.
+
+## Earlier company discovery update
+
+10 November 2026. Automatic company research uses up to three related buyer phrases in parallel. One result per domain is retained, with up to 12 sources analyzed. The UI shows five candidates first and can expand the saved results without calling the providers again. Explicit keywords retain the single-query behavior. Supabase migration `20261110042429` increases the company source cap to 12 and retains the five-source cap for PIC research. The migration was verified on Elenio, and both the production and preview health checks returned 200. Build and 89 automated tests passed.
+
+Live QA with Firecrawl and 9Router reviewed 12 sources and returned four rental-operations company candidates with grounded fit evidence in 46 seconds. Selecting Singgahsini returned one sourced PIC without a public email. The broader search is available in the local preview.
+
+The Rp999,000 Pro scenario assumes 50 company searches, 100 PIC searches and up to 100 successfully verified emails per month. At a planning rate of Rp18,000 per USD, usage allocation is approximately Rp120,000 for Firecrawl Hobby, Rp135,000 for BetterContact Starter and an estimated Rp75,000–150,000 for AI and infrastructure. The estimate assumes shared subscriptions used to capacity and excludes support, tax and payment fees. Coverage for Indonesian work emails still needs a pilot. These package limits are a proposal.
+
+## Earlier preview update
+
+10 November 2026. Company results lead with a short fit reason. PIC results show the role and email status, and reviewed contacts can go directly to Leads. Source excerpts remain in the review flow. Research preserves a supported name and role when the proposed email lacks evidence, and omits common shared inboxes from the PIC email field. 87 tests, type checking, the local build, and browser QA at 1440, 390, and 320 px passed. Browser QA used simulated research results. OpenProspector is the reference for adding contact enrichment with a configurable provider.
+
+# Production deployment verified
 
 9 November 2026. Docker Compose serves app revision `d897bfe13e9971f9582265b25d2dd549062161d2` at `https://prospecto.elenio.id`. The container is healthy and `/api/health` returned HTTP 200 with a live Supabase check after the server key was configured. The app uses the configured public HTTPS origin behind Traefik for redirects and CSRF protection: unauthenticated same-origin requests return 401 and foreign origins return 403. The previous image and Compose configuration were retained on the VPS for rollback. Runtime secrets are stored in the server environment file outside the build context.
 

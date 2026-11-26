@@ -1,8 +1,10 @@
 import {z} from 'zod';
 import type {ResearchCandidate,ProductFact} from './research';
-export type ResearchSource={url:string;text:string};
+export type ResearchSource={url:string;text:string;title?:string};
 export const readableResearchText=(s:string)=>s.replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/&nbsp;/g,' ');
 const normal=(s:string)=>readableResearchText(s).normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}\s]+/gu,' ').trim();
+const emailAddresses=(text:string):string[]=>text.toLowerCase().match(/[a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/g)||[];
+const sharedInbox=/^(?:admin|contact|cs|hello|hr|humas|info|kontak|marketing|office|sales|support)$/;
 export const withinDomain=(url:string,domain:string)=>{try{const host=new URL(url).hostname.toLowerCase();return host===domain||host.endsWith('.'+domain);}catch{return false;}};
 export function preferredResearchSources(sources:ResearchSource[],kind:'company'|'pic',companyDomain?:string){
  if(kind!=='pic')return sources;
@@ -20,10 +22,17 @@ const candidate=z.object({kind:z.enum(['company','pic']).optional(),source_url:z
 export function groundedCandidates(raw:unknown,sources:ResearchSource[],kind:'company'|'pic',companyDomain?:string,productFacts:ProductFact[]=[],companyName='',publicReferences=false):ResearchCandidate[]{
  const parsed=z.object({candidates:z.array(z.unknown()).max(10)}).parse(raw),seen=new Set<string>(),out:ResearchCandidate[]=[];
  for(const value of parsed.candidates){const v=candidate.safeParse(value);if(!v.success)continue;const c=v.data,source=c.source_url?sources.find(s=>s.url===c.source_url):sources.find(s=>normal(s.text).includes(normal(c.evidence)));if(c.kind&&c.kind!==kind||!source||kind==='company'&&(c.official_company_site!==true||c.title))continue;
-  const text=normal(source.text),quote=normal(c.evidence),name=normal(c.name);if(!name||!quote||!text.includes(quote)||!quote.includes(name))continue;
+  const text=normal(source.text),quote=normal(c.evidence),name=normal(c.name);
+  if(!name||!quote||!text.includes(quote))continue;
+  const namedInTitle=kind==='company'&&` ${normal(source.title||'')} `.includes(` ${name} `);
+  if(!quote.includes(name)&&!namedInTitle)continue;
   const title=kind==='pic'&&c.title?sourceRole(c.title,c.evidence):'';
   if(kind==='pic'&&(!companyDomain||!title||(!withinDomain(source.url,companyDomain)&&!(publicReferences&&normal(companyName).length>=3&&quote.includes(normal(companyName))))||c.official_company_site===false&&!publicReferences))continue;
-  const email=c.email.toLowerCase();if(email&&(!z.email().safeParse(email).success||!c.evidence.toLowerCase().includes(email)||!source.text.toLowerCase().includes(email)))continue;
+  const quotedEmails=emailAddresses(c.evidence),sourceEmails=emailAddresses(source.text);
+  if(quotedEmails.some(address=>!sourceEmails.includes(address)))continue;
+  const proposedEmail=c.email.toLowerCase();
+  const email=kind==='pic'&&quotedEmails.includes(proposedEmail)&&z.email().safeParse(proposedEmail).success
+   &&!sharedInbox.test(proposedEmail.split('@')[0])?proposedEmail:'';
   const domain=new URL(source.url).hostname.replace(/^www\./,'').toLowerCase(),key=kind==='pic'?name:domain;if(seen.has(key))continue;seen.add(key);
   const profile_quote=c.profile_quote&&text.includes(normal(c.profile_quote))?c.profile_quote:'';
   const fit_reasons=c.fit_reasons.flatMap(value=>{const r=fitReason.safeParse(value);return r.success&&text.includes(normal(r.data.company_quote))&&productFacts.some(f=>normal(f.text).includes(normal(r.data.product_quote)))?[r.data]:[];});

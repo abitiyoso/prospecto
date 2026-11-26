@@ -93,3 +93,4 @@
  .prospect-stage .p-form-grid{grid-template-columns:1fr}
  .prospect-stage .p-actions>.btn{max-width:100%}
 }
+.prospecto-app .research-fit-summary{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}

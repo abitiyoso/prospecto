@@ -4,9 +4,17 @@ import {groundedCandidates,researchQuery,withinDomain,preferredResearchSources} 
 const url='https://official.example/team',text='PT Example operates in Jakarta. Jane Example — Operations Manager — jane@official.example. Product knowledge.',source={url,text},person={kind:'pic',source_url:url,name:'Jane Example',title:'Operations Manager',email:'jane@official.example',industry:'',location:'Jakarta',evidence:'Jane Example — Operations Manager — jane@official.example.',official_company_site:true};
 test('named PIC output must have exact public evidence, role, company domain and published email',()=>{
  const result=groundedCandidates({candidates:[person]},[source],'pic','official.example');assert.equal(result.length,1);assert.equal(result[0].email,'jane@official.example');assert.equal(result[0].location,'Jakarta');
- for(const changed of [{...person,name:'Invented Person'},{...person,title:'CEO'},{...person,email:'guessed@official.example'},{...person,source_url:'https://foreign.example/team'},{...person,evidence:'Jane Example is CEO'},{...person,official_company_site:false}])assert.deepEqual(groundedCandidates({candidates:[changed]},[source],'pic','official.example'),[]);
+ for(const changed of [{...person,name:'Invented Person'},{...person,title:'CEO'},{...person,source_url:'https://foreign.example/team'},{...person,evidence:'Jane Example is CEO'},{...person,official_company_site:false}])assert.deepEqual(groundedCandidates({candidates:[changed]},[source],'pic','official.example'),[]);
  assert.deepEqual(groundedCandidates({candidates:[person]},[source],'pic','other.example'),[]);
  const noEmail=groundedCandidates({candidates:[{...person,email:''}]},[source],'pic','official.example');assert.equal(noEmail[0].email,'');
+ for(const email of ['guessed@official.example','jane@official.exampl']){
+  const [supportedPic]=groundedCandidates({candidates:[{...person,email}]},[source],'pic','official.example');
+  assert.equal(supportedPic.name,person.name);
+  assert.equal(supportedPic.email,'');
+ }
+ const generalInbox='info@official.example',evidence=person.evidence.replace(person.email,generalInbox);
+ const [picWithoutPersonalEmail]=groundedCandidates({candidates:[{...person,email:generalInbox,evidence}]},[{url,text:evidence}],'pic','official.example');
+ assert.equal(picWithoutPersonalEmail.email,'');
  const omitted={name:person.name,title:person.title,evidence:person.evidence};assert.equal(groundedCandidates({kind:'pic',candidates:[omitted]},[source],'pic','official.example')[0].source_url,url);
  assert.deepEqual(groundedCandidates({candidates:[{...omitted,evidence:'Unsupported quote'}]},[source],'pic','official.example'),[]);
  assert.deepEqual(groundedCandidates({candidates:[{...person,name:'!!'}]},[source],'pic','official.example'),[]);
@@ -41,4 +49,12 @@ test('external business sources require the selected company, person and role in
  assert.equal(groundedCandidates({candidates:[c]},[external],'pic','official.example',[],'PT Example',true).length,1);
  assert.deepEqual(groundedCandidates({candidates:[c]},[external],'pic','official.example',[],'Different Company',true),[]);
  assert.deepEqual(groundedCandidates({candidates:[c]},[external],'pic','official.example'),[]);
+});
+test('company activity evidence can use a brand named in the official page title',()=>{
+ const title='PT Example | Operasional Sewa';
+ const evidence='Mengelola penagihan sewa dan operasional kamar.';
+ const candidate={kind:'company',name:'PT Example',source_url:url,evidence,official_company_site:true};
+ const officialPage={url,title,text:title+'\n'+evidence};
+ assert.equal(groundedCandidates({candidates:[candidate]},[officialPage],'company')[0]?.name,'PT Example');
+ assert.deepEqual(groundedCandidates({candidates:[{...candidate,name:'Other Company'}]},[officialPage],'company'),[]);
 });

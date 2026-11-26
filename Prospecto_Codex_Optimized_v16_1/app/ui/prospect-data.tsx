@@ -290,7 +290,7 @@ export default function ProspectData({data,command,run,busy,initialProductId,onA
         </div>
         {pics.length>0&&<section className="card p-card saved-pics" aria-labelledby="prospect-saved-pics">
           <h3 id="prospect-saved-pics" tabIndex={-1}>PIC tersimpan · {pics.length}</h3>
-          <p>Cari tautan profil untuk meninjau PIC, atau pilih PIC untuk draft campaign.</p>
+          <p>Tinjau email bisnis, lalu simpan kontak ke Leads atau pilih untuk campaign.</p>
           {pics.map(pic=>{
             const promoted = !!pic.email&&data.contacts.some(contact=>contact.email===pic.email);
             return <article className="p-mail-preview" key={pic.id}>
@@ -302,6 +302,10 @@ export default function ProspectData({data,command,run,busy,initialProductId,onA
               <div className="p-actions">
                 {pic.verification!=='rejected'&&<LinkedinLookup key={pic.name} workspaceId={data.active.id} productId={productId}
                   companyId={company.id} target={{pic_id:pic.id}} available={researchAvailable}/>}
+                {isReady(pic)&&(promoted?<button className="btn" onClick={onLeads}>Buka Leads</button>:
+                  <button className="btn" disabled={busy} onClick={()=>run(async()=>{
+                    await command('pic.promote',{id:pic.id});
+                  },'Kontak tersimpan di Leads.')}>Simpan ke Leads</button>)}
                 <label className="outreach-toggle">
                   <input type="checkbox" aria-label={'Pilih PIC '+pic.name+' untuk campaign'}
                     checked={selectedPICs.includes(pic.id)} onChange={event=>togglePic(pic.id,event.target.checked)}/>
@@ -316,10 +320,6 @@ export default function ProspectData({data,command,run,busy,initialProductId,onA
                   <button className="btn" disabled={busy} onClick={()=>run(async()=>{
                     await command('pic.save',{id:pic.id,values:{...pic,verification:pic.verification==='verified'?'candidate':'verified'}});
                   },'Status peninjauan diperbarui.')}>{pic.verification==='verified'?'Batalkan verifikasi':'Tandai diverifikasi manual'}</button>
-                  <button className="btn" disabled={busy||!isReady(pic)||promoted} onClick={()=>run(async()=>{
-                    await command('pic.promote',{id:pic.id});
-                  },'Kontak tersimpan di Leads.')}>{promoted?'Sudah di Leads':'Simpan ke Leads'}</button>
-                  {promoted&&<button className="btn" onClick={onLeads}>Buka Leads</button>}
                 </div>
               </details>
               <details id={'prospect-pic-edit-'+pic.id}>

@@ -38,7 +38,8 @@ export default function ResearchPanel({
       result.query.startsWith('"'+company.name+'" ')),
   );
   const candidates = (latest?.results.flatMap(source=>source.candidates||[])||[])
-    .sort((a,b)=>(b.fit_reasons?.length||0)-(a.fit_reasons?.length||0));
+    .sort((a,b)=>(b.fit_reasons?.length||0)-(a.fit_reasons?.length||0)
+      || Number(Boolean(b.profile_quote))-Number(Boolean(a.profile_quote)));
 
   useEffect(()=>{
     if(review)reviewHeading.current?.focus();
@@ -96,7 +97,7 @@ export default function ResearchPanel({
     <h3>{company?'Cari PIC di web':'Cari perusahaan di web'}</h3>
     <p>{company
       ? 'Cari pengambil keputusan di '+company.name+' dari sumber publik.'
-      : 'Cari calon pembeli yang sesuai dengan '+productName+' dan target yang sudah Anda tentukan.'}</p>
+      : 'Cari hingga 30 perusahaan unik yang relevan dengan '+productName+'. Jumlah hasil mengikuti bukti publik yang ditemukan.'}</p>
     <form onSubmit={search}>
       <label>{company?'Jabatan atau nama PIC (opsional)':'Kata kunci perusahaan (opsional)'}
         <input value={query} maxLength={300} onChange={e=>setQuery(e.target.value)}
@@ -106,7 +107,7 @@ export default function ResearchPanel({
         <Search size={16}/> {busy?'Mencari di web…':company?'Cari PIC di '+company.name:'Cari perusahaan di web'}
       </button>
     </form>
-    {busy&&<p role="status">Sedang membaca sumber publik. Hasil akan muncul di sini.</p>}
+    {busy&&<p role="status">{company?'Sedang membaca sumber publik.':'Sedang menilai relevansi hingga 30 perusahaan. Pencarian dapat memerlukan 1–2 menit.'}</p>}
     {error&&<p className="notice" role="alert">{error}</p>}
     {!available&&<p className="notice">Pencarian web belum terhubung. Anda masih bisa memakai data tersimpan atau menambahkannya secara manual.</p>}
 
@@ -133,9 +134,10 @@ export default function ResearchPanel({
 
     {latest&&!busy&&<div>
       <h4 role="status">{company?'Kandidat PIC':'Kandidat perusahaan'} ditemukan · {candidates.length}</h4>
-      <p className="muted">Dicari {new Date(latest.created_at).toLocaleString('id-ID')}</p>
       {latest.status==='failed'&&<p className="notice">Pencarian ini belum berhasil. Coba lagi atau ubah kata kunci.</p>}
-      {latest.error_code.startsWith('names_')&&<p className="notice">{latest.error_code==='names_ai_connection_failed'
+      {latest.error_code==='partial_search'&&<p className="muted">Sebagian pencarian tidak selesai. Hasil yang tersedia ditampilkan di bawah.</p>}
+      {latest.error_code==='names_partial'&&<p className="notice">Sebagian analisis belum selesai. Kandidat yang berhasil dianalisis ditampilkan.</p>}
+      {latest.error_code.startsWith('names_')&&latest.error_code!=='names_partial'&&<p className="notice">{latest.error_code==='names_ai_connection_failed'
         ?'Sumber ditemukan, tetapi layanan AI untuk mengenali nama sedang tidak terhubung. Tinjau sumber di bawah atau coba lagi nanti.'
         :'Sumber ditemukan. Tinjau sumber di bawah jika nama kandidat belum muncul.'}</p>}
       {latest.status==='completed'&&!candidates.length&&!latest.error_code&&<p className="p-small-empty">{company
@@ -145,11 +147,12 @@ export default function ResearchPanel({
         const source=latest.results.find(item=>item.url===candidate.source_url);
         return <article className="p-mail-preview research-candidate" data-testid="research-candidate" key={candidate.source_url+':'+candidate.name}>
           <h4>{candidate.name}</h4>
-          <p>{company?candidate.title:[candidate.industry,candidate.location].filter(Boolean).join(' · ')||candidate.domain}</p>
-          {company&&<p>{candidate.email||'Email bisnis belum tercantum di sumber ini.'}</p>}
-          {!company&&candidate.profile_quote&&<p>{candidate.profile_quote}</p>}
+          <p>{company?candidate.title:[candidate.domain,candidate.location].filter(Boolean).join(' · ')}</p>
+          {company?<p className={candidate.email?undefined:'muted'}>
+            {candidate.email?<><b>Email bisnis:</b> {candidate.email} <span className="tag">Perlu ditinjau</span></>:'Email bisnis belum ditemukan'}
+          </p>:<p className="research-fit-summary">{candidate.fit_reasons?.[0]?.reason||'Kecocokan belum cukup didukung sumber.'}</p>}
           <details>
-            <summary>{company?'Relevansi peran dan bukti':'Profil, alasan kecocokan, dan bukti'}</summary>
+            <summary>{company?'Bukti nama dan jabatan':'Profil dan bukti kecocokan'}</summary>
             <CompanyAssessment candidate={candidate} productName={productName} pic={!!company}/>
             <blockquote>{candidate.evidence}</blockquote>
             <a href={candidate.source_url} target="_blank" rel="noreferrer">Buka sumber publik</a>
@@ -163,11 +166,11 @@ export default function ResearchPanel({
           </div>
         </article>;
       })}
-      {latest.results.length>0&&<details className="research-sources" open={candidates.length===0||undefined}>
+      {latest.results.length>0&&<details className="research-sources">
         <summary>Sumber pencarian · {latest.results.length}</summary>
         {latest.results.map(source=><div className="p-source" key={source.url}>
           <div>
-            <b>{source.title}</b><p>{source.description}</p>
+            <b>{source.title}</b>
             <a href={source.url} target="_blank" rel="noreferrer">Buka sumber publik</a>
             <div><button className="btn" type="button" onClick={()=>setReview({source})}>Tinjau sumber manual</button></div>
           </div>
